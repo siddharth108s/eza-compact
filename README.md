@@ -5,10 +5,12 @@ SPDX-FileContributor: Christina Sørensen
 SPDX-License-Identifier: EUPL-1.2
 -->
 # Eza Compact
-fork of eza with several tree compactions strategies for compacter and easier to read output
+fork of eza with several tree compactions strategies for compacter and easier to read output, both lossless and lossy strategies available. 
 # Fork features
 - squash mode: use `eza --tree --squash` to suqash all one children directories into one line when using --tree mode.
-- leafgrid mode: use `eza --tree --level 2 --leafgrid` to output the last level in grid mode instead of usual vertical tree.
+- limitfilenames & limitdirnames: use `eza --tree --limitfilenames 5` to limit/truncate length of all the file names or `--limitdirnames` for folder names. 
+- filesgrid mode: use `eza --tree --group-directories-first --filesgrid` to render all the grouped files in grid mode.
+- leafgrid mode: use `eza --tree --level 2 --leafgrid` to output only the last level in grid mode instead of usual vertical tree.
 
 <div align="center">
 <div align="center" markdown="1">
