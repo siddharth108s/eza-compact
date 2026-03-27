@@ -89,6 +89,11 @@ pub fn get_command() -> clap::Command {
             .default_missing_value("auto"))
         .arg(arg!(--hyperlink "display entries as hyperlinks"))
         .arg(arg!(--"no-quotes" "don't quote file names with spaces"))
+        .arg(arg!(--limitfilenames <N> "truncate file names longer than N characters")
+            .value_parser(value_parser!(usize)))
+        .arg(arg!(--limitdirnames <N> "truncate directory names longer than N characters")
+            .value_parser(value_parser!(usize)))
+        .arg(arg!(--includeextension "preserve file extension when truncating (use with --limitfilenames)"))
 
         .next_help_heading("FILTERING OPTIONS")
         .arg(arg!(-a --all... "show hidden files. Use this twice to also show the '.' and '..' directories"))

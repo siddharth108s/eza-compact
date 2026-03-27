@@ -25,6 +25,9 @@ impl Options {
         let embed_hyperlinks = EmbedHyperlinks::deduce(matches);
 
         let absolute = *matches.get_one("absolute").unwrap();
+        let limit_filename = matches.get_one::<usize>("limitfilenames").copied();
+        let limit_dirname = matches.get_one::<usize>("limitdirnames").copied();
+        let include_extension = matches.get_flag("includeextension");
 
         Ok(Self {
             classify,
@@ -33,6 +36,9 @@ impl Options {
             embed_hyperlinks,
             absolute,
             is_a_tty,
+            limit_filename,
+            limit_dirname,
+            include_extension,
         })
     }
 }
@@ -257,6 +263,9 @@ mod tests {
                 embed_hyperlinks: EmbedHyperlinks::Off,
                 absolute: Absolute::Off,
                 is_a_tty: true,
+                limit_filename: None,
+                limit_dirname: None,
+                include_extension: false,
             })
         );
     }

@@ -38,6 +38,60 @@ pub struct Options {
 
     /// Whether we are in a console or redirecting the output
     pub is_a_tty: bool,
+
+    /// Truncate file names to at most this many characters (None = no limit).
+    pub limit_filename: Option<usize>,
+
+    /// Truncate directory names to at most this many characters (None = no limit).
+    pub limit_dirname: Option<usize>,
+
+    /// When truncating a file name, preserve the extension (never applies to dirs).
+    pub include_extension: bool,
+}
+
+/// Truncates `name` to at most `limit` display characters (Unicode-aware).
+///
+/// If `preserve_ext` is `Some(ext)` and there is enough room, the extension is
+/// kept at the end: e.g. `"0123456789.txt"` with limit 10 becomes `"0123...txt"`.
+/// Otherwise the name is simply cut and `"..."` is appended.
+///
+/// If `name` already fits within `limit` it is returned unchanged.
+fn truncate_name(name: &str, limit: usize, preserve_ext: Option<&str>) -> String {
+    use unicode_width::UnicodeWidthChar;
+    // Minimum limit must accommodate at least "..." (3 chars); silently skip if not.
+    if limit < 2 {
+        return name.to_string();
+    }
+    let char_width = |s: &str| -> usize {
+        s.chars().map(|c| UnicodeWidthChar::width(c).unwrap_or(0)).sum()
+    };
+    let take_chars_width = |s: &str, w: usize| -> String {
+        s.chars()
+            .scan(0usize, |acc, c| {
+                *acc += UnicodeWidthChar::width(c).unwrap_or(0);
+                Some((*acc, c))
+            })
+            .take_while(|(used, _)| *used <= w)
+            .map(|(_, c)| c)
+            .collect()
+    };
+    if char_width(name) <= limit {
+        return name.to_string();
+    }
+    if let Some(ext) = preserve_ext {
+        // dot + extension occupies (ext.len() + 1) chars; we need room for ".." too
+        let dot_ext_chars = ext.len() + 1; // ASCII extension, 1 byte = 1 display char
+        if limit > dot_ext_chars + 2 {
+            let prefix_limit = limit - dot_ext_chars - 2;
+            // Strip the .ext from the end of name to get the stem
+            let stem = name.strip_suffix(&format!(".{}", ext)).unwrap_or(name);
+            let prefix = take_chars_width(stem, prefix_limit);
+            return format!("{}..{}", prefix, &name[name.len() - dot_ext_chars..]);
+        }
+    }
+    // Plain truncation
+    let prefix = take_chars_width(name, limit - 2);
+    format!("{}..", prefix)
 }
 
 impl Options {
@@ -278,6 +332,9 @@ impl<C: Colours> FileName<'_, '_, C> {
                             embed_hyperlinks: EmbedHyperlinks::Off,
                             is_a_tty: self.options.is_a_tty,
                             absolute: Absolute::Off,
+                            limit_filename: self.options.limit_filename,
+                            limit_dirname: self.options.limit_dirname,
+                            include_extension: self.options.include_extension,
                         };
 
                         let target_name = FileName {
@@ -441,7 +498,7 @@ impl<C: Colours> FileName<'_, '_, C> {
 
     /// Returns the string that should be displayed as the file's name.
     fn display_name(&self) -> String {
-        match self.options.absolute {
+        let raw = match self.options.absolute {
             Absolute::On => std::env::current_dir().ok().and_then(|p| {
                 path_clean::clean(p.join(&self.file.path))
                     .to_str()
@@ -454,7 +511,22 @@ impl<C: Colours> FileName<'_, '_, C> {
                 .map(std::borrow::ToOwned::to_owned),
             Absolute::Off => None,
         }
-        .unwrap_or(self.file.name.clone())
+        .unwrap_or(self.file.name.clone());
+
+        // Apply name-length truncation when requested.
+        if self.file.is_directory() {
+            if let Some(limit) = self.options.limit_dirname {
+                return truncate_name(&raw, limit, None);
+            }
+        } else if let Some(limit) = self.options.limit_filename {
+            let ext = if self.options.include_extension {
+                self.file.ext.as_deref()
+            } else {
+                None
+            };
+            return truncate_name(&raw, limit, ext);
+        }
+        raw
     }
 
     /// Figures out which colour to paint the filename part of the output,
@@ -493,7 +565,7 @@ impl<C: Colours> FileName<'_, '_, C> {
     /// For grid's use, to cover the case of hyperlink escape sequences
     #[must_use]
     pub fn bare_utf8_width(&self) -> usize {
-        UnicodeWidthStr::width(self.file.name.as_str())
+        UnicodeWidthStr::width(self.display_name().as_str())
     }
 }
 
